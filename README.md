@@ -1,4 +1,4 @@
-# Speed camera dashboard: Main Street Northbound, Orono ME
+# Speed camera dashboard: Main Street Northbound
 
 An interactive dashboard of SafePace Pro speed camera reports from Oct 14, 2025 to Nov 1, 2026: traffic volume, speeds, share of drivers over the limit, hourly patterns and the full speed distribution.
 
