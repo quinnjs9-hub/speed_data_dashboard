@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed Camera Dashboard</title>
+<style>
+:root{
+  color-scheme: light;
+  --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,0.10);
+  --series-1:#257de0; --series-2:#f47230; --over:#ec4647;
+  --hl:rgba(37,125,224,0.09); --btn:#ffffff; --btn-hover:#f0f0f0; --accent:#257de0;
+  --warn-bg:#fff6e0; --err-bg:#fdecec;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --grid:#303030; --axis:#474747; --border:rgba(255,255,255,0.10);
+    --series-1:#338ced; --series-2:#e76624; --over:#eb6263;
+    --hl:rgba(51,140,237,0.16); --btn:#222222; --btn-hover:#2c2c2c; --accent:#338ced;
+    --warn-bg:#3a2f12; --err-bg:#3a1a1a;
+  }
+  :root[data-theme=light]{
+    color-scheme: light;
+    --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+    --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,0.10);
+    --series-1:#257de0; --series-2:#f47230; --over:#ec4647;
+    --hl:rgba(37,125,224,0.09); --btn:#ffffff; --btn-hover:#f0f0f0; --accent:#257de0;
+    --warn-bg:#fff6e0; --err-bg:#fdecec;
+  }
+}
+:root[data-theme=dark]{
+  color-scheme: dark;
+  --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+  --grid:#303030; --axis:#474747; --border:rgba(255,255,255,0.10);
+  --series-1:#338ced; --series-2:#e76624; --over:#eb6263;
+  --hl:rgba(51,140,237,0.16); --btn:#222222; --btn-hover:#2c2c2c; --accent:#338ced;
+  --warn-bg:#3a2f12; --err-bg:#3a1a1a;
+}
+body.snapshot #openBtn, body.snapshot #reloadBtn{display:none !important}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 24px 48px}
+header.top{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:22px;margin:0 0 2px;font-weight:650}
+.muted{color:var(--ink-2)}
+.small{font-size:12px}
+.filebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;color:var(--ink)}
+button{background:var(--btn);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--btn-hover)}
+button.primary{background:var(--accent);border-color:transparent;color:#fff}
+button.primary:hover{filter:brightness(1.08)}
+select,input[type=number]{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:5px 8px}
+input[type=number]{width:64px}
+.banner{border-radius:10px;padding:10px 14px;margin-bottom:14px;border:1px solid var(--border)}
+.banner.err{background:var(--err-bg)}
+.banner.warn{background:var(--warn-bg)}
+#empty{background:var(--surface);border:2px dashed var(--border);border-radius:16px;padding:56px 24px;text-align:center;margin-top:24px}
+#empty.drag{border-color:var(--accent)}
+#empty h2{margin:0 0 8px;font-size:18px}
+#empty p{max-width:560px;margin:0 auto 18px}
+.controls{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.controls label{display:flex;gap:8px;align-items:center;color:var(--ink-2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.kpi .lbl{color:var(--ink-2);font-size:12.5px}
+.kpi .val{font-size:28px;font-weight:650;margin:2px 0;letter-spacing:-0.01em}
+.kpi .val small{font-size:14px;font-weight:500;color:var(--ink-2);margin-left:3px}
+.kpi .sub{color:var(--ink-2);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px 10px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card h3{margin:0;font-size:14.5px;font-weight:620}
+.card .cap{color:var(--ink-2);font-size:12px;margin:2px 0 6px}
+.cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:4px 0 2px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.legend i.line{height:3px;width:14px;border-radius:2px}
+.chart{width:100%;position:relative}
+.chart svg{display:block;overflow:visible}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:4px 10px;font-size:12.5px}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+svg text{fill:var(--ink-2);font-size:11px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .tick{font-variant-numeric:tabular-nums}
+svg .grid{stroke:var(--grid);stroke-width:1}
+svg .axis{stroke:var(--axis);stroke-width:1}
+svg .ref{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3}
+svg text.ref-label{fill:var(--ink);font-weight:600}
+svg text.dl{fill:var(--ink);font-size:11.5px}
+svg text.rowlbl{fill:var(--ink-2)}
+svg text.rowlbl.sel{fill:var(--ink);font-weight:650}
+svg .hit{fill:transparent}
+svg .hit.on{fill:var(--hl)}
+svg .xhair{stroke:var(--axis);stroke-width:1}
+svg .cell:hover{stroke:var(--ink);stroke-width:1.5}
+#tip{position:fixed;z-index:10;pointer-events:none;display:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:10px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.16);font-size:12.5px;min-width:150px}
+#tip .tt-title{font-weight:620;margin-bottom:4px}
+#tip .tt-row{display:flex;gap:8px;align-items:center}
+#tip .tt-l{color:var(--ink-2);flex:1}
+#tip .tt-v{font-variant-numeric:tabular-nums;font-weight:560}
+#tip .sw{width:9px;height:9px;border-radius:3px;flex:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--ink-2);font-weight:560;font-size:12px}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--hl)}
+tbody tr.sel td{font-weight:650}
+tfoot td{font-weight:650;border-bottom:0}
+.tablewrap{overflow-x:auto}
+details summary{cursor:pointer;font-weight:620}
+dl.notes{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:6px 16px;margin:12px 0 4px;font-size:13px}
+dl.notes dt{color:var(--ink-2)}
+dl.notes dd{margin:0}
+dl.notes .sec{grid-column:1/-1;font-weight:650;margin-top:8px;color:var(--ink)}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Speed camera dashboard</h1>
+      <div id="subtitle" class="muted">Reads its data from your central Excel file.</div>
+    </div>
+    <div class="filebar">
+      <span id="fileInfo" class="muted small"></span>
+      <button id="reloadBtn" hidden title="Read the file again">Reload</button>
+      <button id="openBtn" class="primary">Open Excel file…</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section id="empty">
+    <h2>Open your central Excel file</h2>
+    <p class="muted">Choose <b>Speed Camera Data - Consolidated.xlsx</b>, or any workbook with the
+      <i>Periods</i>, <i>Hourly</i> and <i>Speed_Distribution</i> sheets. You can also drop the file here.
+      In Chrome or Edge the dashboard remembers the file and refreshes on its own when the file is saved.</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button id="reconnectBtn" class="primary" hidden></button>
+      <button id="openBtn2">Choose file…</button>
+    </div>
+    <p id="launchHint" class="muted small" style="margin-top:18px" hidden>To load the file automatically every time, open the dashboard by double-clicking <b>Open Dashboard.cmd</b> in the same folder.</p>
+  </section>
+
+  <main id="dash" hidden>
+    <div class="controls">
+      <label>Period <select id="periodSel"></select></label>
+      <label>Speed limit <input id="limitIn" type="number" min="5" max="90" step="1"> mph</label>
+      <span id="selInfo" class="muted small"></span>
+    </div>
+
+    <div id="kpis" class="kpis"></div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Traffic volume by period</h3>
+        <div class="cap">Vehicles per day. Click a bar to focus on that period.</div>
+        <div id="cVolume" class="chart"></div>
+      </div>
+      <div class="card">
+        <h3>Speeds by period</h3>
+        <div class="cap">From each period's speed distribution, in mph</div>
+        <div class="legend"><span><i class="line" style="background:var(--series-1)"></i>Median</span><span><i class="line" style="background:var(--series-2)"></i>85th percentile</span></div>
+        <div id="cSpeeds" class="chart"></div>
+      </div>
+      <div class="card">
+        <h3 id="overTitle">Share of vehicles over the limit</h3>
+        <div class="cap" id="overCap"></div>
+        <div id="cOver" class="chart"></div>
+      </div>
+      <div class="card">
+        <h3>Speed distribution</h3>
+        <div class="cap" id="distCap">Share of vehicles at each speed</div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>At or under limit</span><span><i style="background:var(--over)"></i>Over limit</span></div>
+        <div id="cDist" class="chart"></div>
+      </div>
+      <div class="card">
+        <h3>Vehicles per day by hour</h3>
+        <div class="cap" id="hourVolCap">Average daily count for each hour of the day</div>
+        <div id="cHourVol" class="chart"></div>
+      </div>
+      <div class="card">
+        <h3>Speed by hour of day</h3>
+        <div class="cap" id="hourSpeedCap">As calculated by the camera, in mph</div>
+        <div class="legend"><span><i class="line" style="background:var(--series-1)"></i>Average</span><span><i class="line" style="background:var(--series-2)"></i>85th percentile</span></div>
+        <div id="cHourSpeed" class="chart"></div>
+      </div>
+      <div class="card wide">
+        <div class="cardhead">
+          <div>
+            <h3>Hour of day × period</h3>
+            <div class="cap">Darker cells are higher. Click a row to focus on that period.</div>
+          </div>
+          <div class="seg" id="heatSeg">
+            <button data-m="vol">Vehicles/day</button>
+            <button data-m="avg">Avg speed</button>
+            <button data-m="p85">85th pct speed</button>
+          </div>
+        </div>
+        <div id="cHeat" class="chart"></div>
+      </div>
+      <div class="card wide">
+        <h3>Periods</h3>
+        <div class="cap">One row per report in the workbook. Click a row to focus on it.</div>
+        <div class="tablewrap" id="tbl"></div>
+      </div>
+      <div class="card wide" id="notesCard" hidden>
+        <details>
+          <summary>About the data (from the workbook's Notes sheet)</summary>
+          <dl class="notes" id="notes"></dl>
+        </details>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="tip" role="tooltip"></div>
+<input type="file" id="fileIn" accept=".xlsx,.xlsm" hidden>
+<!-- Left empty here. build-snapshot.ps1 fills it with the workbook's data to make a shareable copy. -->
+<script id="snapshot" type="application/json"></script>
+
+<script>
+"use strict";
+/* ---------------- helpers ---------------- */
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, parent){ const e=document.createElementNS(SVGNS,tag); for(const k in (attrs||{})) if(attrs[k]!=null) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+function h(tag, props, ...kids){ const e=document.createElement(tag); for(const k in (props||{})){ const v=props[k]; if(v==null) continue; if(k==='class') e.className=v; else if(k==='text') e.textContent=v; else if(k.startsWith('on')) e.addEventListener(k.slice(2),v); else e.setAttribute(k,v);} for(const c of kids) if(c!=null) e.append(c); return e; }
+const sum = a => a.reduce((x,y)=>x+y,0);
+const num = v => (v==null || v==='' || isNaN(+v)) ? null : +v;
+const fmtInt = n => n==null||!isFinite(n) ? '–' : Math.round(n).toLocaleString();
+const fmt1 = n => n==null||!isFinite(n) ? '–' : n.toFixed(1);
+const fmtPct = n => n==null||!isFinite(n) ? '–' : (n*100).toFixed(1)+'%';
+const fmtDate = d => d ? d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}) : '–';
+const fmtShortDate = d => d ? d.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}) : '–';
+const shortMonth = m => { const p=String(m).trim().split(/\s+/); return p.length>=2 ? p[0].slice(0,3)+" '"+p[p.length-1].slice(-2) : String(m); };
+const hourLbl = x => x===0?'12a': x<12? x+'a' : x===12?'12p' : (x-12)+'p';
+const hour12 = x => { x%=24; return x===0?'12 am': x<12? x+' am' : x===12?'12 pm' : (x-12)+' pm'; };
+const hourLong = x => hour12(x)+' – '+hour12(x+1);
+function serialToDate(v){ if(typeof v==='number') return new Date(Math.round((v-25569)*86400000)); if(v instanceof Date) return v; if(typeof v==='string'&&v){ const d=new Date(v); return isNaN(d)?null:d; } return null; }
+function niceTicks(lo, hi, count){
+  if(!(hi>lo)) { hi = lo + 1; }
+  const raw=(hi-lo)/count, mag=Math.pow(10,Math.floor(Math.log10(raw))), r=raw/mag;
+  const step = (r<=1?1: r<=2?2: r<=2.5?2.5: r<=5?5:10)*mag;
+  const out=[]; for(let v=Math.floor(lo/step)*step; v<=hi+step*0.5; v+=step){ out.push(+v.toFixed(10)); if(v>=hi) break; }
+  return out;
+}
+
+/* ---------------- xlsx reader (no dependencies) ---------------- */
+function unzip(buf){
+  const dv=new DataView(buf); let eocd=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--){ if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;} }
+  if(eocd<0) throw new Error('This file is not an .xlsx workbook. Older .xls files need to be saved as .xlsx first.');
+  const n=dv.getUint16(eocd+10,true); let p=dv.getUint32(eocd+16,true); const files={}; const td=new TextDecoder();
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true);
+    const nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    const name=td.decode(new Uint8Array(buf,p+46,nlen));
+    files[name.toLowerCase()]={method,csize,off};
+    p+=46+nlen+elen+clen;
+  }
+  return { async text(name){
+    const f=files[name.toLowerCase()]; if(!f) return null;
+    const start=f.off+30+dv.getUint16(f.off+26,true)+dv.getUint16(f.off+28,true);
+    const raw=new Uint8Array(buf,start,f.csize); let bytes;
+    if(f.method===0) bytes=raw;
+    else if(f.method===8){ const ds=new DecompressionStream('deflate-raw'); bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(ds)).arrayBuffer()); }
+    else throw new Error('Unsupported compression in workbook part '+name);
+    return td.decode(bytes);
+  }};
+}
+const parseXml = t => new DOMParser().parseFromString(t,'application/xml');
+const tags = (node,name) => Array.from(node.getElementsByTagNameNS('*',name));
+const kids = (node,name) => Array.from(node.children).filter(e=>e.localName===name);
+function colIndex(ref){ let c=0; for(const ch of ref){ const code=ch.charCodeAt(0); if(code<65||code>90) break; c=c*26+(code-64);} return c-1; }
+function cellValue(c, shared){
+  const t=c.getAttribute('t');
+  if(t==='inlineStr'){ const is=kids(c,'is')[0]; return is? tags(is,'t').filter(x=>x.parentNode.localName!=='rPh').map(x=>x.textContent).join('') : ''; }
+  const v=kids(c,'v')[0]; if(!v) return null; const txt=v.textContent;
+  if(t==='s') return shared[+txt] ?? '';
+  if(t==='str') return txt;
+  if(t==='e') return null;
+  if(t==='b') return txt==='1';
+  const n=parseFloat(txt); return isNaN(n)? txt : n;
+}
+function readSheet(doc, shared){
+  const rows=[];
+  for(const row of tags(doc,'row')){
+    const ri=(+row.getAttribute('r')||rows.length+1)-1; const arr=[]; let ci=0;
+    for(const c of kids(row,'c')){ const ref=c.getAttribute('r'); if(ref) ci=colIndex(ref); arr[ci]=cellValue(c,shared); ci++; }
+    rows[ri]=arr;
+  }
+  return rows;
+}
+async function readWorkbook(buf){
+  const zip=unzip(buf);
+  const wbXml=await zip.text('xl/workbook.xml');
+  if(!wbXml) throw new Error('This file is not an .xlsx workbook. Older .xls files need to be saved as .xlsx first.');
+  const relMap={}; const relsXml=await zip.text('xl/_rels/workbook.xml.rels');
+  if(relsXml) for(const r of tags(parseXml(relsXml),'Relationship')) relMap[r.getAttribute('Id')]=r.getAttribute('Target');
+  let shared=[]; const ss=await zip.text('xl/sharedStrings.xml');
+  if(ss) shared=tags(parseXml(ss),'si').map(si=>tags(si,'t').filter(x=>x.parentNode.localName!=='rPh').map(x=>x.textContent).join(''));
+  const sheets={};
+  for(const sh of tags(parseXml(wbXml),'sheet')){
+    const rid=sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sh.getAttribute('r:id');
+    let target=relMap[rid]; if(!target) continue;
+    target = target.startsWith('/') ? target.slice(1) : 'xl/'+target.replace(/^\.\//,'');
+    const sx=await zip.text(target); if(sx) sheets[sh.getAttribute('name')]=readSheet(parseXml(sx),shared);
+  }
+  return sheets;
+}
+function asObjects(sheets, name, required){
+  const rows=sheets[name];
+  if(!rows) throw new Error(`The workbook has no "${name}" sheet. Sheets found: ${Object.keys(sheets).join(', ')||'none'}.`);
+  const header=(rows[0]||[]).map(x=>String(x??'').trim());
+  const missing=required.filter(r=>!header.includes(r));
+  if(missing.length) throw new Error(`Sheet "${name}" is missing column(s): ${missing.join(', ')}.`);
+  return rows.slice(1).filter(r=>r&&r.some(v=>v!=null&&v!=='')).map(r=>{ const o={}; header.forEach((k,i)=>o[k]=r[i]); return o; });
+}
+function buildModel(sheets){
+  const periods=asObjects(sheets,'Periods',['Period_Order','Report_Month','Period_Start','Period_End','Days','Total_Vehicles_Reported','Vehicles_Excl_Sensor_Errors'])
+    .map(o=>({order:num(o.Period_Order),month:String(o.Report_Month??''),start:serialToDate(o.Period_Start),end:serialToDate(o.Period_End),days:num(o.Days),total:num(o.Total_Vehicles_Reported),excl:num(o.Vehicles_Excl_Sensor_Errors)}))
+    .filter(p=>p.order!=null).sort((a,b)=>a.order-b.order);
+  const hourly=asObjects(sheets,'Hourly',['Period_Order','Hour','Total_Vehicles','Avg_Speed_MPH','Speed_85th_MPH'])
+    .map(o=>({order:num(o.Period_Order),hour:num(o.Hour),total:num(o.Total_Vehicles),min:num(o.Min_Speed_MPH),max:num(o.Max_Speed_MPH),avg:num(o.Avg_Speed_MPH),p85:num(o.Speed_85th_MPH),unit:o.Source_Unit??null}))
+    .filter(r=>r.order!=null&&r.hour!=null);
+  const dist=asObjects(sheets,'Speed_Distribution',['Period_Order','Speed_MPH','Vehicle_Count'])
+    .map(o=>({order:num(o.Period_Order),speed:num(o.Speed_MPH),count:num(o.Vehicle_Count)||0}))
+    .filter(r=>r.order!=null&&r.speed!=null);
+  if(!periods.length) throw new Error('The Periods sheet has no rows.');
+  const notes=(sheets.Notes||[]).filter(Boolean).map(r=>[r[0]==null?'':String(r[0]),r[1]==null?'':String(r[1])]);
+  const histBy=new Map(), unitBy=new Map();
+  for(const p of periods) histBy.set(p.order,new Map());
+  for(const d of dist){ if(!histBy.has(d.order)) continue; const m=histBy.get(d.order); m.set(d.speed,(m.get(d.speed)||0)+d.count); }
+  for(const r of hourly) if(r.unit&&!unitBy.has(r.order)) unitBy.set(r.order,String(r.unit));
+  // integrity checks against the workbook's own totals
+  const issues=[];
+  for(const p of periods){
+    const hs=sum(hourly.filter(r=>r.order===p.order).map(r=>r.total||0));
+    const ds=sum([...histBy.get(p.order).values()]);
+    if(p.total!=null&&hs!==p.total) issues.push(`${p.month}: hourly rows add to ${fmtInt(hs)}, Periods says ${fmtInt(p.total)}`);
+    if(p.excl!=null&&ds!==p.excl) issues.push(`${p.month}: speed distribution adds to ${fmtInt(ds)}, Periods says ${fmtInt(p.excl)}`);
+  }
+  return {periods,hourly,histBy,unitBy,notes,issues};
+}
+
+/* ---------------- statistics ---------------- */
+function mergeHist(orders){ const m=new Map(); for(const o of orders) for(const [k,v] of state.data.histBy.get(o)||[]) m.set(k,(m.get(k)||0)+v); return [...m].sort((a,b)=>a[0]-b[0]); }
+function histStats(hist, limit){
+  const total=sum(hist.map(x=>x[1])); if(!total) return null;
+  const pct=q=>{ let c=0; for(const [sp,n] of hist){ c+=n; if(c>=q*total) return sp; } return hist[hist.length-1][0]; };
+  let over=0, over10=0, mx=null, wsum=0;
+  for(const [sp,n] of hist){ wsum+=sp*n; if(sp>limit) over+=n; if(sp>=limit+10) over10+=n; if(n>0) mx=sp; }
+  return {total,median:pct(.5),p85:pct(.85),mean:wsum/total,over:over/total,overN:over,over10:over10/total,over10N:over10,max:mx};
+}
+function hourlyAgg(orders){
+  const set=new Set(orders), out=[];
+  const daysBy=new Map(state.data.periods.map(p=>[p.order,p.days||0]));
+  for(let hr=0;hr<24;hr++){
+    const rows=state.data.hourly.filter(r=>r.hour===hr&&set.has(r.order));
+    const veh=sum(rows.map(r=>r.total||0)), days=sum(rows.map(r=>daysBy.get(r.order)||0));
+    const w=(k)=>{ const rr=rows.filter(r=>r[k]!=null&&r.total); const t=sum(rr.map(r=>r.total)); return t? sum(rr.map(r=>r[k]*r.total))/t : null; };
+    const mins=rows.map(r=>r.min).filter(v=>v!=null), maxs=rows.map(r=>r.max).filter(v=>v!=null);
+    out.push({hour:hr,veh,perDay:days?veh/days:null,avg:w('avg'),p85:w('p85'),min:mins.length?Math.min(...mins):null,max:maxs.length?Math.max(...maxs):null});
+  }
+  return out;
+}
+
+/* ---------------- tooltip ---------------- */
+const tip=$('tip');
+function showTip(evt, title, rows){
+  tip.replaceChildren(h('div',{class:'tt-title',text:title}), ...rows.map(([sw,l,v])=>h('div',{class:'tt-row'}, h('span',{class:'sw',style:sw?`background:${sw}`:'visibility:hidden'}), h('span',{class:'tt-l',text:l}), h('span',{class:'tt-v',text:v}))));
+  tip.style.display='block'; moveTip(evt);
+}
+function moveTip(evt){
+  const w=tip.offsetWidth, ht=tip.offsetHeight; let x=evt.clientX+14, y=evt.clientY+14;
+  if(x+w>innerWidth-8) x=evt.clientX-14-w; if(y+ht>innerHeight-8) y=evt.clientY-14-ht;
+  tip.style.left=Math.max(4,x)+'px'; tip.style.top=Math.max(4,y)+'px';
+}
+const hideTip=()=>{ tip.style.display='none'; };
+
+/* ---------------- charts ---------------- */
+function roundedTop(x,y,w,ht,r){ if(ht<=0) return ''; r=Math.max(0,Math.min(r,w/2,ht)); return `M${x},${y+ht}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+ht}Z`; }
+function xLabels(svg, items, band, m, H, labelOf, tickFilter, labelW){
+  const every=Math.max(1,Math.ceil((labelW||40)/band));
+  items.forEach((d,i)=>{ if(tickFilter? tickFilter(d,i) : i%every===0) s('text',{x:m.l+(i+0.5)*band,y:H-8,'text-anchor':'middle',class:'tick'},svg).textContent=labelOf(d,i); });
+}
+function yAxis(svg, ticks, y, m, W, fmt){
+  for(const t of ticks){ s('line',{x1:m.l,x2:W-m.r,y1:y(t),y2:y(t),class:'grid'},svg); s('text',{x:m.l-8,y:y(t),'text-anchor':'end','dominant-baseline':'middle',class:'tick'},svg).textContent=fmt(t); }
+}
+function barChart(host,o){
+  host.replaceChildren();
+  const W=Math.max(280,host.clientWidth), H=o.height||220, m={l:50,r:14,t:16,b:26};
+  const svg=s('svg',{width:W,height:H,role:'img','aria-label':o.aria||''},host);
+  const iw=W-m.l-m.r, ih=H-m.t-m.b, n=o.items.length; if(!n) return;
+  const maxV=Math.max(...o.items.map(d=>d.value||0));
+  const ticks=niceTicks(0,maxV||1,4), yMax=ticks[ticks.length-1], y=v=>m.t+ih-(v/yMax)*ih;
+  yAxis(svg,ticks,y,m,W,o.yFmt);
+  const band=iw/n, bw= band>12 ? Math.min(band*0.68,48) : Math.max(1,band-2);
+  const hits=s('g',{},svg), bars=s('g',{style:'pointer-events:none'},svg);
+  o.items.forEach((d,i)=>{
+    const hit=s('rect',{x:m.l+i*band,y:m.t,width:band,height:ih,class:'hit',style:o.onClick?'cursor:pointer':null},hits);
+    hit.addEventListener('mouseenter',e=>{hit.classList.add('on'); showTip(e,d.tipTitle,d.tipRows);});
+    hit.addEventListener('mousemove',moveTip);
+    hit.addEventListener('mouseleave',()=>{hit.classList.remove('on'); hideTip();});
+    if(o.onClick) hit.addEventListener('click',()=>o.onClick(d,i));
+    const v=d.value||0, top=y(v);
+    s('path',{d:roundedTop(m.l+i*band+(band-bw)/2,top,bw,m.t+ih-top,band>12?4:Math.min(2,bw/2)),style:`fill:${d.fill||'var(--series-1)'};opacity:${d.dim?0.28:1}`},bars);
+  });
+  s('line',{x1:m.l,x2:W-m.r,y1:m.t+ih,y2:m.t+ih,class:'axis'},svg);
+  if(o.ref){ const xr=m.l+o.ref.index*band; s('line',{x1:xr,x2:xr,y1:m.t-4,y2:m.t+ih,class:'ref'},svg); s('text',{x:xr+5,y:m.t+6,class:'ref-label'},svg).textContent=o.ref.label; }
+  xLabels(svg,o.items,band,m,H,d=>d.label,o.xTick,o.labelW);
+}
+function lineChart(host,o){
+  host.replaceChildren();
+  const W=Math.max(280,host.clientWidth), H=o.height||220, m={l:50,r:96,t:14,b:26};
+  const svg=s('svg',{width:W,height:H,role:'img','aria-label':o.aria||''},host);
+  const iw=W-m.l-m.r, ih=H-m.t-m.b, n=o.labels.length; if(!n) return;
+  const all=o.series.flatMap(se=>se.values).filter(v=>v!=null); if(!all.length) return;
+  let lo=Math.min(...all), hi=Math.max(...all); const pad=(hi-lo)*0.15||2;
+  const ticks=niceTicks(Math.max(0,lo-pad),hi+pad,4), y0=ticks[0], y1=ticks[ticks.length-1];
+  const y=v=>m.t+ih-((v-y0)/(y1-y0))*ih, band=iw/n, x=i=>m.l+(i+0.5)*band;
+  if(o.highlight>=0) s('rect',{x:m.l+o.highlight*band,y:m.t,width:band,height:ih,style:'fill:var(--hl)'},svg);
+  yAxis(svg,ticks,y,m,W,o.yFmt);
+  s('line',{x1:m.l,x2:W-m.r,y1:m.t+ih,y2:m.t+ih,class:'axis'},svg);
+  const xh=s('line',{y1:m.t,y2:m.t+ih,class:'xhair',visibility:'hidden'},svg);
+  const labels=[];
+  for(const se of o.series){
+    let d=''; se.values.forEach((v,i)=>{ if(v==null) return; d+=(d&&se.values[i-1]!=null?'L':'M')+x(i)+','+y(v); });
+    s('path',{d,style:`fill:none;stroke:${se.color};stroke-width:2;stroke-linejoin:round;stroke-linecap:round`},svg);
+    if(n<=16) se.values.forEach((v,i)=>{ if(v!=null) s('circle',{cx:x(i),cy:y(v),r:4,style:`fill:${se.color};stroke:var(--surface);stroke-width:2`},svg); });
+    let li=se.values.length-1; while(li>=0&&se.values[li]==null) li--;
+    if(li>=0) labels.push({y:y(se.values[li]),x:x(li),text:se.name});
+  }
+  labels.sort((a,b)=>a.y-b.y); for(let i=1;i<labels.length;i++) if(labels[i].y-labels[i-1].y<14) labels[i].y=labels[i-1].y+14;
+  for(const l of labels) s('text',{x:l.x+10,y:l.y,'dominant-baseline':'middle',class:'dl'},svg).textContent=l.text;
+  const dots=o.series.map(se=>s('circle',{r:4.5,visibility:'hidden',style:`fill:${se.color};stroke:var(--surface);stroke-width:2;pointer-events:none`},svg));
+  const ov=s('rect',{x:m.l,y:m.t,width:iw,height:ih,style:`fill:transparent;${o.onClick?'cursor:pointer':''}`},svg);
+  const idx=e=>{ const r=svg.getBoundingClientRect(); return Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left-m.l)/band))); };
+  ov.addEventListener('mousemove',e=>{
+    const i=idx(e); xh.setAttribute('x1',x(i)); xh.setAttribute('x2',x(i)); xh.setAttribute('visibility','visible');
+    o.series.forEach((se,k)=>{ const v=se.values[i]; if(v==null){dots[k].setAttribute('visibility','hidden');return;} dots[k].setAttribute('cx',x(i)); dots[k].setAttribute('cy',y(v)); dots[k].setAttribute('visibility','visible'); });
+    showTip(e,o.tipTitle(i),o.series.map(se=>[se.color,se.name,se.values[i]==null?'–':o.tipFmt(se.values[i])]).concat(o.tipExtra?o.tipExtra(i):[]));
+  });
+  ov.addEventListener('mouseleave',()=>{ xh.setAttribute('visibility','hidden'); dots.forEach(d=>d.setAttribute('visibility','hidden')); hideTip(); });
+  if(o.onClick) ov.addEventListener('click',e=>o.onClick(idx(e)));
+  xLabels(svg,o.labels,band,m,H,d=>d,o.xTick,o.labelW);
+}
+const RAMP=['#cce3fd','#b6d5f8','#9dc8f7','#84b9f3','#6aabf1','#519ced','#338ced','#257de0','#2370cd','#1b64be','#1757ac','#0f4a96','#0e3d7e'];
+const darkMQ=matchMedia('(prefers-color-scheme: dark)');
+function isDark(){ const t=document.documentElement.getAttribute('data-theme'); return t==='dark' || (t!=='light' && darkMQ.matches); }
+function rampColor(t){
+  const ramp=isDark()?[...RAMP].reverse():RAMP; t=Math.max(0,Math.min(1,t))*(ramp.length-1);
+  const i=Math.min(ramp.length-2,Math.floor(t)), f=t-i, a=ramp[i], b=ramp[i+1];
+  const c=k=>Math.round(parseInt(a.substr(k,2),16)*(1-f)+parseInt(b.substr(k,2),16)*f);
+  return `rgb(${c(1)},${c(3)},${c(5)})`;
+}
+function heatmap(host,o){
+  host.replaceChildren();
+  const W=Math.max(320,host.clientWidth), cellH=20, m={l:70,r:14,t:6,b:58};
+  const H=m.t+o.rows.length*cellH+m.b, iw=W-m.l-m.r, cw=iw/24;
+  const svg=s('svg',{width:W,height:H,role:'img','aria-label':o.aria||''},host);
+  const vals=o.rows.flatMap(r=>r.values).filter(v=>v!=null); if(!vals.length) return;
+  const lo=Math.min(...vals), hi=Math.max(...vals), t=v=>(v-lo)/((hi-lo)||1);
+  o.rows.forEach((r,ri)=>{
+    const yy=m.t+ri*cellH;
+    const lbl=s('text',{x:m.l-8,y:yy+cellH/2,'text-anchor':'end','dominant-baseline':'middle',class:'rowlbl'+(r.sel?' sel':''),style:'cursor:pointer'},svg); lbl.textContent=r.label;
+    lbl.addEventListener('click',()=>o.onRow(r));
+    r.values.forEach((v,ci)=>{
+      const c=s('rect',{x:m.l+ci*cw+1,y:yy+1,width:Math.max(1,cw-2),height:cellH-2,rx:2,class:'cell',style:`fill:${v==null?'var(--grid)':rampColor(t(v))};cursor:pointer;opacity:${r.dim?0.45:1}`},svg);
+      c.addEventListener('mouseenter',e=>showTip(e,`${r.full} · ${hourLong(ci)}`,[[null,o.metricName,v==null?'–':o.fmt(v)]]));
+      c.addEventListener('mousemove',moveTip); c.addEventListener('mouseleave',hideTip);
+      c.addEventListener('click',()=>o.onRow(r));
+    });
+  });
+  const by=m.t+o.rows.length*cellH;
+  for(let hr=0;hr<24;hr+=(cw<22?3:1)) s('text',{x:m.l+(hr+0.5)*cw,y:by+14,'text-anchor':'middle',class:'tick'},svg).textContent=hourLbl(hr);
+  // legend
+  const gid='hg'+Math.random().toString(36).slice(2), defs=s('defs',{},svg), lg=s('linearGradient',{id:gid},defs);
+  for(let k=0;k<=10;k++) s('stop',{offset:(k*10)+'%','stop-color':rampColor(k/10)},lg);
+  const lx=m.l, ly=by+30; s('rect',{x:lx,y:ly,width:180,height:10,rx:3,fill:`url(#${gid})`},svg);
+  s('text',{x:lx,y:ly+22,class:'tick'},svg).textContent=o.fmt(lo);
+  s('text',{x:lx+180,y:ly+22,'text-anchor':'end',class:'tick'},svg).textContent=o.fmt(hi);
+  s('text',{x:lx+192,y:ly+9,class:'tick'},svg).textContent=o.metricName;
+}
+
+/* ---------------- state & rendering ---------------- */
+const store={ get(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(_){} } };
+const state={data:null,sel:'all',limit:+(store.get('speedLimit')||25),heat:store.get('heatMetric')||'p85',handle:null,url:null,snapshot:null,fileName:'',lastModified:0,busy:false};
+function selOrders(){ return state.sel==='all' ? state.data.periods.map(p=>p.order) : [state.sel]; }
+function select(order){ state.sel = (order==null||state.sel===order) ? 'all' : order; $('periodSel').value=String(state.sel); renderAll(); }
+
+function renderControls(){
+  const d=state.data, sel=$('periodSel'), first=d.periods[0], last=d.periods[d.periods.length-1];
+  sel.replaceChildren(h('option',{value:'all',text:`All periods (${fmtDate(first.start)} – ${fmtDate(last.end)})`}),
+    ...d.periods.map(p=>h('option',{value:String(p.order),text:`${p.month} · ${fmtShortDate(p.start)} – ${fmtDate(p.end)}`})));
+  if(state.sel!=='all'&&!d.periods.some(p=>p.order===state.sel)) state.sel='all';
+  sel.value=String(state.sel);
+  const src=d.notes.find(r=>r[0].trim().toLowerCase()==='source');
+  $('subtitle').textContent = src&&src[1] ? src[1] : `${d.periods.length} report periods`;
+  const nc=$('notes'); nc.replaceChildren();
+  d.notes.slice(1).forEach(([a,b])=>{ if(!a&&!b) return; if(a&&!b) nc.append(h('div',{class:'sec',text:a})); else nc.append(h('dt',{text:a}),h('dd',{text:b})); });
+  $('notesCard').hidden=!d.notes.length;
+}
+
+function kpi(label,val,unit,sub,delta){
+  const v=h('div',{class:'val'},val); if(unit) v.append(h('small',{text:unit}));
+  return h('div',{class:'kpi'},h('div',{class:'lbl',text:label}),v,h('div',{class:'sub',text:sub}),delta?h('div',{class:'sub',text:delta}):null);
+}
+function renderAll(){
+  if(!state.data) return;
+  const d=state.data, L=state.limit, orders=selOrders();
+  const ps=d.periods.filter(p=>orders.includes(p.order));
+  const st=histStats(mergeHist(orders),L);
+  const veh=sum(ps.map(p=>p.total||0)), days=sum(ps.map(p=>p.days||0));
+  const perStats=d.periods.map(p=>histStats(mergeHist([p.order]),L));
+  const selIdx=state.sel==='all'?-1:d.periods.findIndex(p=>p.order===state.sel);
+  $('selInfo').textContent = state.sel==='all' ? `${ps.length} periods, ${days} report days` : `${ps[0].days} days · source unit ${d.unitBy.get(state.sel)||'?'}`;
+
+  // KPIs, with change vs the previous period when one period is selected
+  let prev=null, prevSt=null;
+  if(selIdx>0){ prev=d.periods[selIdx-1]; prevSt=perStats[selIdx-1]; }
+  const vs = prev ? ' vs '+shortMonth(prev.month) : '';
+  const dMph=(a,b)=> prev&&a!=null&&b!=null ? (a===b ? `No change${vs}` : `${a-b>0?'+':'−'}${Math.abs(a-b).toFixed(0)} mph${vs}`) : null;
+  const dPts=(a,b)=> prev&&a!=null&&b!=null ? `${a-b>=0?'+':'−'}${Math.abs((a-b)*100).toFixed(1)} pts${vs}` : null;
+  const perDay=days?veh/days:null, prevPerDay=prev&&prev.days?prev.total/prev.days:null;
+  $('kpis').replaceChildren(
+    kpi('Vehicles per day',fmtInt(perDay),null,`${fmtInt(veh)} vehicles over ${days} days`, prev&&prevPerDay?`${perDay>=prevPerDay?'+':'−'}${Math.abs((perDay/prevPerDay-1)*100).toFixed(1)}%${vs}`:null),
+    kpi('Median speed',st?st.median:'–','mph',`Mean ${fmt1(st&&st.mean)} mph`,dMph(st&&st.median,prevSt&&prevSt.median)),
+    kpi('85th percentile speed',st?st.p85:'–','mph','85% of drivers at or below',dMph(st&&st.p85,prevSt&&prevSt.p85)),
+    kpi(`Over ${L} mph`,fmtPct(st&&st.over),null,`${fmtInt(st&&st.overN)} vehicles at ${L+1} mph or faster`,dPts(st&&st.over,prevSt&&prevSt.over)),
+    kpi(`${L+10} mph or faster`,fmtPct(st&&st.over10),null,`${fmtInt(st&&st.over10N)} vehicles, 10+ over the limit`,dPts(st&&st.over10,prevSt&&prevSt.over10)),
+    kpi('Top speed recorded',st&&st.max!=null?st.max:'–','mph','Sensor-error readings excluded')
+  );
+
+  const dates=p=>`${fmtShortDate(p.start)} – ${fmtDate(p.end)}`;
+  // Volume by period
+  barChart($('cVolume'),{aria:'Vehicles per day by period',yFmt:fmtInt,labelW:44,onClick:dd=>select(dd.order),
+    items:d.periods.map((p,i)=>({order:p.order,label:shortMonth(p.month),value:p.days?p.total/p.days:0,dim:selIdx>=0&&i!==selIdx,
+      tipTitle:p.month,tipRows:[[null,'Dates',dates(p)],['var(--series-1)','Vehicles per day',fmtInt(p.total/p.days)],[null,'Vehicles',fmtInt(p.total)],[null,'Days',String(p.days)]]}))});
+  // Speeds by period
+  lineChart($('cSpeeds'),{aria:'Median and 85th percentile speed by period',labels:d.periods.map(p=>shortMonth(p.month)),labelW:44,highlight:selIdx,
+    series:[{name:'Median',color:'var(--series-1)',values:perStats.map(x=>x&&x.median)},{name:'85th pct',color:'var(--series-2)',values:perStats.map(x=>x&&x.p85)}],
+    yFmt:v=>v+'',tipFmt:v=>v+' mph',tipTitle:i=>d.periods[i].month,tipExtra:i=>[[null,'Unit recorded in',d.unitBy.get(d.periods[i].order)||'?']],onClick:i=>select(d.periods[i].order)});
+  // Over the limit by period
+  $('overTitle').textContent=`Share of vehicles over ${L} mph`;
+  $('overCap').textContent=`Vehicles at ${L+1} mph or faster, as a share of all vehicles in the period`;
+  barChart($('cOver'),{aria:'Share over the limit by period',yFmt:v=>(v*100).toFixed(0)+'%',labelW:44,onClick:dd=>select(dd.order),
+    items:d.periods.map((p,i)=>{ const x=perStats[i]; return {order:p.order,label:shortMonth(p.month),value:x?x.over:0,fill:'var(--over)',dim:selIdx>=0&&i!==selIdx,
+      tipTitle:p.month,tipRows:[['var(--over)',`Over ${L} mph`,fmtPct(x&&x.over)],[null,'Vehicles over',fmtInt(x&&x.overN)],[null,`${L+10}+ mph`,fmtPct(x&&x.over10)]]}; })});
+  // Distribution
+  const hist=new Map(mergeHist(orders)); let maxSp=0; for(const p of d.periods) for(const [k,v] of d.histBy.get(p.order)) if(v>0&&k>maxSp) maxSp=k;
+  const tot=st?st.total:0, items=[];
+  for(let sp=0;sp<=maxSp;sp++){ const c=hist.get(sp)||0; items.push({label:String(sp),speed:sp,value:tot?c/tot:0,fill:sp>L?'var(--over)':'var(--series-1)',
+    tipTitle:`${sp} mph`,tipRows:[[sp>L?'var(--over)':'var(--series-1)','Share of vehicles',tot?(c/tot*100).toFixed(2)+'%':'–'],[null,'Vehicles',fmtInt(c)]]}); }
+  $('distCap').textContent=`Share of vehicles at each whole mph · ${state.sel==='all'?'all periods':ps[0].month}`;
+  barChart($('cDist'),{aria:'Speed distribution',items,yFmt:v=>(v*100).toFixed(v<0.1?1:0)+'%',xTick:dd=>dd.speed%5===0,
+    ref:L<=maxSp?{index:L+1,label:`Limit ${L}`}:null});
+  // Hourly
+  const ha=hourlyAgg(orders), scope=state.sel==='all'?'all periods':ps[0].month;
+  $('hourVolCap').textContent=`Average daily count for each hour · ${scope}`;
+  $('hourSpeedCap').textContent= state.sel==='all' ? 'Camera hourly figures, weighted by volume across periods, in mph' : `Camera hourly figures for ${scope}, in mph`;
+  barChart($('cHourVol'),{aria:'Vehicles per day by hour',yFmt:fmtInt,labelW:30,xTick:(dd,i)=>i%3===0,
+    items:ha.map(x=>({label:hourLbl(x.hour),value:x.perDay||0,tipTitle:hourLong(x.hour),tipRows:[['var(--series-1)','Vehicles per day',fmt1(x.perDay)],[null,'Vehicles in total',fmtInt(x.veh)],[null,'Avg speed',fmt1(x.avg)+' mph']]}))});
+  lineChart($('cHourSpeed'),{aria:'Average and 85th percentile speed by hour',labels:ha.map(x=>hourLbl(x.hour)),xTick:(dd,i)=>i%3===0,highlight:-1,
+    series:[{name:'Average',color:'var(--series-1)',values:ha.map(x=>x.avg)},{name:'85th pct',color:'var(--series-2)',values:ha.map(x=>x.p85)}],
+    yFmt:v=>v+'',tipFmt:v=>fmt1(v)+' mph',tipTitle:i=>hourLong(i),tipExtra:i=>[[null,'Fastest reading',ha[i].max==null?'unknown':fmt1(ha[i].max)+' mph'],[null,'Vehicles per day',fmt1(ha[i].perDay)]]});
+  // Heatmap
+  for(const b of $('heatSeg').querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.m===state.heat));
+  const mk=state.heat, metricName=mk==='vol'?'Vehicles per day':mk==='avg'?'Average speed (mph)':'85th percentile speed (mph)';
+  heatmap($('cHeat'),{aria:'Hour by period heatmap',metricName,fmt:mk==='vol'?v=>fmtInt(v):v=>fmt1(v),onRow:r=>select(r.order),
+    rows:d.periods.map((p,i)=>({order:p.order,label:shortMonth(p.month),full:p.month,sel:i===selIdx,dim:selIdx>=0&&i!==selIdx,
+      values:Array.from({length:24},(_,hr)=>{ const r=d.hourly.find(x=>x.order===p.order&&x.hour===hr); if(!r) return null; return mk==='vol'?(p.days?r.total/p.days:null):r[mk]; })}))});
+  // Table
+  const head=['Period','Dates','Days','Vehicles','Per day','Median','85th pct',`Over ${L}`,`${L+10}+`,'Top speed','Unit'];
+  const tr=(cells,cls,click)=>{ const r=h('tr',{class:cls}); cells.forEach(c=>r.append(h('td',{text:String(c)}))); if(click) r.addEventListener('click',click); return r; };
+  const allSt=histStats(mergeHist(d.periods.map(p=>p.order)),L), allVeh=sum(d.periods.map(p=>p.total||0)), allDays=sum(d.periods.map(p=>p.days||0));
+  $('tbl').replaceChildren(h('table',{},
+    h('thead',{},h('tr',{},...head.map(x=>h('th',{text:x})))),
+    h('tbody',{},...d.periods.map((p,i)=>{ const x=perStats[i]; return tr([p.month,dates(p),p.days,fmtInt(p.total),fmtInt(p.total/p.days),x?x.median:'–',x?x.p85:'–',fmtPct(x&&x.over),fmtPct(x&&x.over10),x&&x.max!=null?x.max:'–',d.unitBy.get(p.order)||''],i===selIdx?'sel':null,()=>select(p.order)); })),
+    h('tfoot',{},tr(['All periods',`${fmtShortDate(d.periods[0].start)} – ${fmtDate(d.periods[d.periods.length-1].end)}`,allDays,fmtInt(allVeh),fmtInt(allVeh/allDays),allSt?allSt.median:'–',allSt?allSt.p85:'–',fmtPct(allSt&&allSt.over),fmtPct(allSt&&allSt.over10),allSt&&allSt.max!=null?allSt.max:'–','']))
+  ));
+}
+
+/* ---------------- loading the central file ---------------- */
+function banner(kind,msg){ const b=$('banner'); if(!msg){ b.hidden=true; return; } b.className='banner '+kind; b.textContent=msg; b.hidden=false; }
+async function useBuffer(buf,name,modified){ useSheets(await readWorkbook(buf),name,modified); }
+function useSheets(sheets,name,modified){
+  const model=buildModel(sheets);
+  state.data=model; state.fileName=name; state.lastModified=modified;
+  banner(model.issues.length?'warn':null, model.issues.length?'Data check: '+model.issues.join(' · '):null);
+  $('empty').hidden=true; $('dash').hidden=false; $('reloadBtn').hidden=false;
+  updateFileInfo(); renderControls(); renderAll();
+}
+function updateFileInfo(){
+  const when=state.lastModified?new Date(state.lastModified).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  if(state.snapshot){ $('fileInfo').textContent=`Snapshot of ${state.fileName}${state.lastModified?', saved '+new Date(state.lastModified).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):''}`; return; }
+  $('fileInfo').textContent=`${state.fileName}${when?' · saved '+when:''}${state.handle||state.url?' · refreshes when the file is saved':''}`;
+}
+async function loadFile(file){
+  try{ await useBuffer(await file.arrayBuffer(),file.name,file.lastModified); }
+  catch(e){ banner('err','Could not read '+file.name+': '+e.message); }
+}
+async function loadHandle(){
+  try{ const f=await state.handle.getFile(); await useBuffer(await f.arrayBuffer(),f.name,f.lastModified); }
+  catch(e){ banner('err','Could not read the file: '+e.message); }
+}
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('speed-dashboard',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); }
+async function rememberHandle(hd){ state.handle=hd; state.url=null; try{ await idbSet('central',hd); }catch(e){} }
+async function openPicker(){
+  if(window.showOpenFilePicker){
+    try{ const [hd]=await showOpenFilePicker({types:[{description:'Excel workbook',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx','.xlsm']}}]}); await rememberHandle(hd); await loadHandle(); }
+    catch(e){ if(e.name!=='AbortError') banner('err',e.message); }
+  } else $('fileIn').click();
+}
+$('openBtn').addEventListener('click',openPicker);
+$('openBtn2').addEventListener('click',openPicker);
+$('fileIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f){ state.handle=null; state.url=null; loadFile(f);} e.target.value=''; });
+$('reloadBtn').addEventListener('click',()=> state.url ? loadUrl(state.url) : state.handle ? loadHandle() : openPicker());
+$('reconnectBtn').addEventListener('click',async()=>{ try{ if(await state.handle.requestPermission({mode:'read'})==='granted') await loadHandle(); }catch(e){ banner('err',e.message); } });
+document.addEventListener('dragover',e=>{ e.preventDefault(); $('empty').classList.add('drag'); });
+document.addEventListener('dragleave',e=>{ if(!e.relatedTarget) $('empty').classList.remove('drag'); });
+document.addEventListener('drop',async e=>{
+  e.preventDefault(); $('empty').classList.remove('drag');
+  const item=e.dataTransfer.items&&e.dataTransfer.items[0];
+  if(item&&item.getAsFileSystemHandle){ try{ const hd=await item.getAsFileSystemHandle(); if(hd&&hd.kind==='file'){ await rememberHandle(hd); return loadHandle(); } }catch(_){} }
+  const f=e.dataTransfer.files[0]; if(f){ state.handle=null; loadFile(f); }
+});
+$('periodSel').addEventListener('change',e=>{ state.sel=e.target.value==='all'?'all':+e.target.value; renderAll(); });
+$('limitIn').addEventListener('input',e=>{ const v=Math.round(+e.target.value); if(v>=5&&v<=90){ state.limit=v; store.set('speedLimit',v); renderAll(); } });
+$('heatSeg').addEventListener('click',e=>{ const m=e.target.dataset&&e.target.dataset.m; if(m){ state.heat=m; store.set('heatMetric',m); renderAll(); } });
+new MutationObserver(()=>renderAll()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+let rt; new ResizeObserver(()=>{ clearTimeout(rt); rt=setTimeout(renderAll,120); }).observe(document.body);
+darkMQ.addEventListener('change',renderAll);
+// Watch the central file: when it is saved, re-read it.
+setInterval(async()=>{
+  if(!(state.handle||state.url)||!state.data||state.busy||document.hidden) return;
+  state.busy=true;
+  try{
+    if(state.url){
+      const r=await fetch(state.url,{method:'HEAD',cache:'no-store'}); const lm=Date.parse(r.headers.get('last-modified'));
+      if(r.ok&&lm&&lm!==state.lastModified) await loadUrl(state.url,true);
+    } else { const f=await state.handle.getFile(); if(f.lastModified!==state.lastModified) await useBuffer(await f.arrayBuffer(),f.name,f.lastModified); }
+  }
+  catch(_){ /* the file may be mid-save; try again on the next tick */ }
+  finally{ state.busy=false; }
+},5000);
+
+// The central file, loaded automatically when the dashboard is opened through "Open Dashboard.cmd".
+const DEFAULT_FILE='Speed Camera Data - Consolidated.xlsx';
+async function loadUrl(u,quiet){
+  try{
+    const r=await fetch(u,{cache:'no-store'}); if(!r.ok) throw new Error(r.status===404?'file not found next to the dashboard':'HTTP '+r.status);
+    state.url=u; state.handle=null;
+    await useBuffer(await r.arrayBuffer(),decodeURIComponent(u.split('/').pop()),Date.parse(r.headers.get('last-modified'))||Date.now());
+    return true;
+  }catch(e){ if(!quiet) banner('err','Could not load '+decodeURIComponent(u)+': '+e.message); return false; }
+}
+
+(async()=>{
+  $('limitIn').value=state.limit;
+  const snapText=($('snapshot').textContent||'').trim();
+  if(snapText){
+    try{ const snap=JSON.parse(snapText); state.snapshot=snap; document.body.classList.add('snapshot'); useSheets(snap.sheets,snap.fileName||'workbook',Date.parse(snap.saved)||0); }
+    catch(e){ banner('err','Could not read the data built into this page: '+e.message); }
+    return;
+  }
+  const p=new URLSearchParams(location.search).get('file') || (location.protocol.startsWith('http') ? encodeURIComponent(DEFAULT_FILE) : null);
+  if(p && await loadUrl(p)) return;
+  if(!location.protocol.startsWith('http')) $('launchHint').hidden=false;
+  try{
+    const hd=await idbGet('central');
+    if(hd){ state.handle=hd;
+      if(await hd.queryPermission({mode:'read'})==='granted') await loadHandle();
+      else { const b=$('reconnectBtn'); b.textContent='Reopen '+hd.name; b.hidden=false; }
+    }
+  }catch(_){}
+})();
+</script>
+</body>
+</html>
